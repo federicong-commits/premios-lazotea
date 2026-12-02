@@ -147,13 +147,18 @@
   .hero-sub { font-size:5.5vh; font-weight:400; color:rgba(250,245,237,.7); line-height:1; letter-spacing:-.01em; }
   .hero-main { font-size:12vh; font-weight:500; line-height:1; letter-spacing:-.02em; margin-top:1vh; white-space:nowrap; }
   .red { color:var(--red); }
-  .cta { font-size:7.4vh; font-weight:400; line-height:1; margin:0 0 1.6vh; letter-spacing:-.015em; display:flex; align-items:center; gap:2vh; }
+  .cta { font-size:6.6vh; font-weight:400; line-height:1; margin:0 0 1.6vh; letter-spacing:-.015em; display:flex; align-items:center; gap:2vh; }
   .cta .dash { width:6vh; height:.5vh; background:var(--red); display:inline-block; }
   .is-lobby .qrbox canvas { width:36vh; height:36vh; }
-  .is-lobby .faces { margin-top:3vh; grid-template-columns:repeat(10, 1fr); gap:.6vh; }
+  .is-lobby .faces { margin-top:3vh; gap:.6vh; }
+  .lobby-right { min-width:0; }
   .is-lobby .faces .av .nm { font-size:max(11px, 1.35vh); }
   .is-lobby .lobby { align-items:start; }
   .is-lobby .sc-top .logo > span:last-child { display:none; }
+  .snow { position:absolute; inset:0; pointer-events:none; z-index:1; overflow:hidden; }
+  .snow i { position:absolute; top:-3vh; color:rgba(250,245,237,.8); animation:fall linear infinite; font-style:normal; text-shadow:0 0 6px rgba(255,255,255,.25); }
+  @keyframes fall { 0% { transform:translate(0,0) rotate(0deg); } 50% { transform:translate(2vw,55vh) rotate(180deg); } 100% { transform:translate(-1vw,112vh) rotate(360deg); } }
+  body[data-phase="revealed"] .snow i { color:rgba(255,255,255,.7); }
 </style>
 </head>
 <body>
@@ -445,14 +450,29 @@ function phoneFinal(root) {
 // ================= PANTALLA =================
 function snow() {
   const s = $("div", { class: "snow" });
-  for (let i = 0; i < 26; i++) s.append($("i", { text: "❄", style: `left:${Math.random() * 100}vw;font-size:${1 + Math.random() * 2.2}vh;animation-duration:${9 + Math.random() * 12}s;animation-delay:-${Math.random() * 20}s` }));
+  for (let i = 0; i < 45; i++) s.append($("i", { text: Math.random() < .5 ? "❄" : "•", style: `left:${Math.random() * 100}vw;font-size:${1.2 + Math.random() * 2.8}vh;opacity:${.5 + Math.random() * .5};animation-duration:${10 + Math.random() * 14}s;animation-delay:-${Math.random() * 24}s` }));
   return s;
 }
 
+function fitFaces(faces) {
+  if (!faces || !document.body.contains(faces)) return;
+  const bodyEl = faces.closest(".sc-body"); if (!bodyEl) return;
+  const gap = faces.offsetHeight ? parseFloat(getComputedStyle(faces).rowGap) || 6 : 6;
+  const W = faces.clientWidth, H = bodyEl.getBoundingClientRect().bottom - parseFloat(getComputedStyle(bodyEl).paddingBottom) - faces.getBoundingClientRect().top;
+  const n = PEOPLE.length; let best = { cell: 0, cols: 10 };
+  for (let cols = 5; cols <= 12; cols++) {
+    const rows = Math.ceil(n / cols);
+    const cell = Math.min((W - gap * (cols - 1)) / cols, (H - gap * (rows - 1)) / rows);
+    if (cell > best.cell) best = { cell, cols };
+  }
+  faces.style.gridTemplateColumns = `repeat(${best.cols}, ${Math.floor(best.cell)}px)`;
+}
+window.addEventListener("resize", () => { lastSig = ""; render(); });
+const snowEl = snow();
 function renderScreen() {
   app.innerHTML = "";
   const s = S;
-  const root = $("div", { id: "screen" });
+  const root = $("div", { id: "screen" }); root.append(snowEl);
   const count = s.phase === "voting" ? s.voted.length + " / " + s.joined.length + " han votado" : s.joined.length + " / " + PEOPLE.length + " conectados";
   root.append($("div", { class: "sc-top" }, logo(), $("div", { class: "count", text: count })));
   const body = $("div", { class: "sc-body" }); root.append(body);
@@ -467,8 +487,9 @@ function renderScreen() {
     const hl = $("div", { class: "hero" },
       $("div", { class: "hero-sub", text: "Cena de Navidad 2026" }),
       $("div", { class: "hero-main" }, document.createTextNode("Premios "), $("span", { class: "red", text: "LAZOTEA" }), document.createTextNode(" 2026")));
-    const cta = $("div", { class: "cta" }, $("span", { class: "dash" }), document.createTextNode("Escanea y vota"));
-    body.append(hl, $("div", { class: "lobby" }, qr, $("div", {}, cta, $("div", { class: "sc-desc", text: AWARDS.length + " premios. Vota desde tu móvil. Gana quien más votos tenga." }), faces)));
+    const cta = $("div", { class: "cta" }, $("span", { class: "dash" }), document.createTextNode("¡Escanea y que empiece el show!"));
+    body.append(hl, $("div", { class: "lobby" }, qr, $("div", { class: "lobby-right" }, cta, faces)));
+    requestAnimationFrame(() => fitFaces(faces));
   } else if (s.phase === "voting") {
     body.append($("div", { class: "sc-kicker", text: "Premio " + (s.award + 1) + " de " + AWARDS.length + (s.round > 1 ? " · Desempate" : "") }),
       $("div", { class: "sc-title", text: a.title }), $("div", { class: "sc-desc", text: a.desc }));
