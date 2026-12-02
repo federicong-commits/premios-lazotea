@@ -143,6 +143,15 @@
   body.v-phone.has-admin #phone { padding-top:56px; }
   body.v-screen #admin { opacity:.15; transition:opacity .2s; } body.v-screen #admin:hover, body.v-screen #admin.open { opacity:1; }
   .net { position:fixed; top:10px; left:50%; transform:translateX(-50%); background:var(--red); color:#fff; padding:6px 14px; border-radius:20px; font-size:12px; font-weight:500; z-index:60; }
+  .hero { margin-bottom:4vh; padding-bottom:3vh; border-bottom:1px solid var(--line); }
+  .hero-sub { font-size:5.5vh; font-weight:400; color:rgba(250,245,237,.7); line-height:1; letter-spacing:-.01em; }
+  .hero-main { font-size:12vh; font-weight:500; line-height:1; letter-spacing:-.02em; margin-top:1vh; white-space:nowrap; }
+  .red { color:var(--red); }
+  .cta { font-size:7.4vh; font-weight:400; line-height:1; margin:0 0 1.6vh; letter-spacing:-.015em; display:flex; align-items:center; gap:2vh; }
+  .cta .dash { width:6vh; height:.5vh; background:var(--red); display:inline-block; }
+  .is-lobby .qrbox canvas { width:36vh; height:36vh; }
+  .is-lobby .faces { margin-top:2.5vh; }
+  .is-lobby .sc-top .logo > span:last-child { display:none; }
 </style>
 </head>
 <body>
@@ -449,14 +458,15 @@ function renderScreen() {
   const mini = () => root.append($("div", { class: "miniqr" }, qrCanvas(joinURL, 200), $("div", { text: "¿Aún no has entrado?" })));
 
   if (s.phase === "lobby") {
-    const right = $("div", {},
-      $("div", { class: "sc-kicker", text: "Cena de Navidad 2026" }),
-      $("div", { class: "sc-title", text: "Escanea y vota" }),
-      $("div", { class: "sc-desc", text: AWARDS.length + " premios. Vota desde tu móvil. Gana quien más votos tenga." }));
+    root.classList.add("is-lobby");
     const faces = $("div", { class: "faces" });
     PEOPLE.forEach(p => faces.append(avatar(p.id, s.joined.includes(p.id) ? "on" : "off")));
-    right.append(faces);
-    body.append($("div", { class: "lobby" }, $("div", {}, $("div", { class: "qrbox" }, qrCanvas(joinURL, 600)), $("div", { class: "qrurl", text: joinURL.replace(/^https?:\/\//, "") })), right));
+    const qr = $("div", {}, $("div", { class: "qrbox" }, qrCanvas(joinURL, 600)), $("div", { class: "qrurl", text: joinURL.replace(/^https?:\/\//, "") }));
+    const hl = $("div", { class: "hero" },
+      $("div", { class: "hero-sub", text: "Cena de Navidad 2026" }),
+      $("div", { class: "hero-main" }, document.createTextNode("Premios "), $("span", { class: "red", text: "LAZOTEA" }), document.createTextNode(" 2026")));
+    const cta = $("div", { class: "cta" }, $("span", { class: "dash" }), document.createTextNode("Escanea y vota"));
+    body.append(hl, $("div", { class: "lobby" }, qr, $("div", {}, cta, $("div", { class: "sc-desc", text: AWARDS.length + " premios. Vota desde tu móvil. Gana quien más votos tenga." }), faces)));
   } else if (s.phase === "voting") {
     body.append($("div", { class: "sc-kicker", text: "Premio " + (s.award + 1) + " de " + AWARDS.length + (s.round > 1 ? " · Desempate" : "") }),
       $("div", { class: "sc-title", text: a.title }), $("div", { class: "sc-desc", text: a.desc }));
