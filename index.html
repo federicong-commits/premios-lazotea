@@ -19,6 +19,7 @@
 
   /* ---------- Logo ---------- */
   .logo { display:inline-flex; align-items:center; gap:.5em; font-weight:900; letter-spacing:.02em; }
+  .logo .logoimg { height:2.2em; width:auto; display:block; }
   .logo .flag { background:var(--red); color:#000; font-weight:900; line-height:.92; padding:.35em .5em .55em .45em; clip-path:polygon(0 0,100% 0,100% 100%,50% 82%,0 100%); font-size:.62em; text-transform:lowercase; white-space:pre; text-align:left; }
 
   /* ---------- Avatares ---------- */
@@ -158,7 +159,13 @@ const $ = (tag, attrs = {}, ...kids) => {
 };
 const avatar = (id, cls = "") => $("div", { class: "av " + cls, "data-id": id },
   $("img", { src: photo(id), alt: name(id), loading: "eager" }), $("div", { class: "nm", text: name(id) }));
-const logo = () => $("span", { class: "logo" }, $("span", { class: "flag", text: "la\nzo\ntea" }), $("span", { text: "Premios LAZOTEA 2026" }));
+const LOGO_REMOTE = "https://lazotea.es/wp-content/uploads/2023/10/logorojo.png";
+const logo = () => {
+  const img = $("img", { class: "logoimg", src: "logo.png", alt: "LAZOTEA" });
+  const flag = $("span", { class: "flag hidden", text: "la\nzo\ntea" });
+  img.addEventListener("error", () => { if (img.dataset.r) { img.remove(); flag.classList.remove("hidden"); } else { img.dataset.r = 1; img.src = LOGO_REMOTE; } });
+  return $("span", { class: "logo" }, img, flag, $("span", { text: "Premios LAZOTEA 2026" }));
+};
 const store = {
   get(k) { try { return localStorage.getItem(k); } catch { return null; } },
   set(k, v) { try { localStorage.setItem(k, v); } catch {} },
@@ -256,6 +263,11 @@ async function refresh() {
   } catch (e) {
     if (++netFails >= 2) document.getElementById("net").classList.remove("hidden");
   }
+}
+const ADMIN_ID = "fede";
+async function autoClaimAdmin() {
+  if (VIEW !== "phone" || !PIN || me) return;
+  try { const r = await api.rpc("claim", { p_voter: ADMIN_ID, p_token: token }); if (r && r.ok) { me = ADMIN_ID; store.set("premios_me", me); } } catch {}
 }
 function loop() { refresh().finally(() => setTimeout(loop, CONFIG.POLL_MS || 1500)); }
 
@@ -513,6 +525,8 @@ function renderAdmin(force) {
   if (s.phase === "revealed") B(last ? "🎉 Palmarés final" : "▶ Siguiente: Premio " + (n + 2), () => last ? act("final") : gotoAward(n + 1));
   if (s.phase === "final") B("Volver a sala de espera", () => act("lobby"), 1);
 
+  if (s.phase === "lobby") body.append($("div", { class: "muted", text: "Puedes empezar aunque no estén todos. Quien llegue tarde entra con el QR pequeño que sale en la pantalla durante las votaciones." }));
+  if (s.phase === "voting") body.append($("div", { class: "muted", text: "Puedes cerrar la votación en cualquier momento, aunque falte gente por votar." }));
   if (s.phase === "voting") {
     const missing = s.joined.filter(x => !s.voted.includes(x));
     body.append($("div", { class: "muted", text: missing.length ? "Faltan por votar: " + missing.map(name).join(", ") : "Han votado todos los conectados." }));
@@ -523,8 +537,8 @@ function renderAdmin(force) {
   }
   const sel = $("select", {}, $("option", { value: "", text: "Ir a un premio…" }), ...AWARDS.map((a, i) => $("option", { value: String(i), text: (i + 1) + ". " + a.title + (S.winners[i] ? " ✓" : "") })));
   sel.addEventListener("change", () => { if (sel.value !== "" && confirm("¿Ir a «" + AWARDS[+sel.value].title + "»? Si ya se votó, empieza de cero.")) gotoAward(+sel.value); else sel.value = ""; });
-  const rel = $("select", {}, $("option", { value: "", text: "Liberar a una persona (cambió de móvil)…" }), ...s.joined.map(id => $("option", { value: id, text: name(id) })));
-  rel.addEventListener("change", () => { if (rel.value && confirm("¿Liberar a " + name(rel.value) + "? Tendrá que volver a elegir su foto.")) act("release", { p_who: rel.value }); else rel.value = ""; });
+  const rel = $("select", {}, $("option", { value: "", text: "Quitar a alguien (se ha ido o cambia de móvil)…" }), ...s.joined.map(id => $("option", { value: id, text: name(id) })));
+  rel.addEventListener("change", () => { if (rel.value && confirm("¿Quitar a " + name(rel.value) + " de los conectados? Deja de contar en «han votado». Si vuelve, solo tiene que escanear el QR y tocar su foto.")) act("release", { p_who: rel.value }); else rel.value = ""; });
   body.append(sel, rel);
   const ex = $("div", { class: "acts" }); body.append(ex);
   ex.append($("button", { class: "sec", text: "Pantalla grande ↗", onclick: () => window.open(baseURL + "?v=pantalla" + (MOCK ? "&mock=1" : ""), "_blank") }));
@@ -533,7 +547,7 @@ function renderAdmin(force) {
 }
 
 if (!MOCK && CONFIG.SUPABASE_URL.includes("__")) { app.innerHTML = "<p style='padding:30px;font-weight:700'>Falta configurar Supabase en config.js</p>"; return; }
-loop();
+autoClaimAdmin().finally(loop);
 })();
 </script>
 </body>
